@@ -45,3 +45,12 @@ uvicorn app.main:app --reload --port 8000
 | GET | `/api/clips/{id}/video` | putar klip; `?download=1` untuk unduh |
 
 Dokumentasi interaktif: http://localhost:8000/docs. Tes: `pip install -r requirements-dev.txt && pytest -q tests`.
+
+## Tahap 3: dashboard
+```bash
+# terminal 1
+cd backend && uvicorn app.main:app --reload --port 8000
+# terminal 2
+cd frontend && npm install && npm run dev
+```
+Buka http://localhost:3000, tempel link YouTube atau upload video, lalu pantau progresnya sampai klip muncul.
