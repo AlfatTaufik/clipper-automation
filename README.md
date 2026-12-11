@@ -30,3 +30,18 @@ Hasil: `storage/clips/<job_id>/clip_XX.mp4` (1080x1920, H.264 High + AAC), `clip
 Model Whisper bisa diisi nama (`small`) atau path folder model lokal di `WHISPER_MODEL`.
 Deteksi wajah memakai OpenCV Haar (bawaan). Untuk MediaPipe, unduh `blaze_face_short_range.tflite`
 dan isi path-nya di `MEDIAPIPE_FACE_MODEL`.
+
+## Tahap 2: API + antrean
+```bash
+cd backend
+uvicorn app.main:app --reload --port 8000
+```
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| POST | `/api/jobs` | form: `url` (YouTube) **atau** `file` (video), `language`, `dur_min`, `dur_max`, `style`, `provider` |
+| GET | `/api/jobs/{id}` | status: queued → downloading → transcribing → analyzing → rendering → completed / failed |
+| GET | `/api/jobs/{id}/events` | progres real-time (Server-Sent Events) |
+| GET | `/api/jobs/{id}/clips` | daftar klip, urut hook_score |
+| GET | `/api/clips/{id}/video` | putar klip; `?download=1` untuk unduh |
+
+Dokumentasi interaktif: http://localhost:8000/docs. Tes: `pip install -r requirements-dev.txt && pytest -q tests`.
