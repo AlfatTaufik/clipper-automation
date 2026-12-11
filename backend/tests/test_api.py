@@ -86,3 +86,43 @@ def test_upload_job_end_to_end(client, video):
         body = "".join(s.iter_text())
     assert "event: status" in body and "event: end" in body
     assert json.loads(body.split("data: ")[1].split("\n")[0])["status"] == "completed"
+
+
+def test_campaign_job_package(client, video):
+    import io
+    import zipfile
+
+    with video.open("rb") as f:
+        r = client.post("/api/jobs", files={"file": ("materi.mp4", f, "video/mp4")},
+                        data={"dur_min": "8", "dur_max": "15", "mode": "campaign",
+                              "campaign_name": "Tes Kampanye", "campaign_brief": "Tonjolkan cara belajar coding",
+                              "hashtags": "GalaxyAI, @brandku", "disclosure": "Iklan", "clip_count": "3"})
+    assert r.status_code == 201, r.text
+    job_id = r.json()["id"]
+    assert r.json()["options"]["campaign"]["hashtags"] == ["#GalaxyAI", "@brandku"]
+    deadline = time.time() + 240
+    while time.time() < deadline:
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if job["status"] in ("completed", "failed"):
+            break
+        time.sleep(0.5)
+    assert job["status"] == "completed", job
+
+    clips = client.get(f"/api/jobs/{job_id}/clips").json()
+    assert 1 <= len(clips) <= 3
+    cap = clips[0]["captions"]
+    assert cap and "#GalaxyAI" in cap["tiktok"] and "@brandku" in cap["x"]
+
+    z = client.get(f"/api/jobs/{job_id}/package")
+    assert z.status_code == 200 and z.headers["content-type"] == "application/zip"
+    names = zipfile.ZipFile(io.BytesIO(z.content)).namelist()
+    assert "daftar_klip.csv" in names and "brief_kampanye.txt" in names
+    assert sum(n.endswith(".mp4") for n in names) == len(clips)
+    assert sum(n.endswith(".txt") and n.startswith("0") for n in names) == len(clips)
+
+
+def test_disclosure_label_in_ass():
+    from app.render.subtitles import SubtitleStyle, build_ass
+    words = [Word(start=1.0, end=1.3, text="halo")]
+    ass = build_ass(words, 0.0, 10.0, 1080, 1920, SubtitleStyle(), disclosure="Iklan", disclosure_seconds=3)
+    assert "Style: Label" in ass and ",Label,,0,0,0,,Iklan" in ass and "0:00:03.00" in ass

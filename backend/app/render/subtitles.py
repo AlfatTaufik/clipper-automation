@@ -64,7 +64,7 @@ def group_lines(words: list[Word], max_words: int, max_gap: float = 0.8) -> list
 
 
 def build_ass(words: list[Word], clip_start: float, clip_end: float, width: int, height: int,
-              style: SubtitleStyle) -> str:
+              style: SubtitleStyle, disclosure: str | None = None, disclosure_seconds: float = 3.0) -> str:
     """words memakai waktu absolut video sumber; output memakai waktu relatif klip."""
     header = f"""[Script Info]
 ScriptType: v4.00+
@@ -75,6 +75,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Label,{style.font},{int(52 * height / 1920)},&H00FFFFFF,&H00FFFFFF,&H00202020,&H00202020,-1,0,0,0,100,100,1,0,3,14,0,7,{int(48 * width / 1080)},0,{int(150 * height / 1920)},1
 Style: Main,{style.font},{style.size},{style.primary},{style.primary},{style.outline_color},&H80000000,{-1 if style.bold else 0},0,0,0,100,100,0,0,1,{style.outline},{style.shadow},2,60,60,{int(style.margin_v * height / 1920)},1
 
 [Events]
@@ -84,6 +85,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     rel = [Word(start=w.start - clip_start, end=w.end - clip_start, text=w.text)
            for w in words if w.end > clip_start and w.start < clip_end]
     duration = clip_end - clip_start
+    if disclosure:  # label tanda iklan di pojok kiri atas, di bawah area status bar aplikasi
+        until = duration if disclosure_seconds <= 0 else min(duration, disclosure_seconds)
+        events.append(f"Dialogue: 1,{_ts(0)},{_ts(until)},Label,,0,0,0,,{_escape(disclosure)}")
     for line in group_lines(rel, style.words_per_line):
         texts = [_escape(w.text.upper() if style.uppercase else w.text) for w in line]
         for i, w in enumerate(line):

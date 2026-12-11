@@ -86,7 +86,7 @@ class Worker:
                                provider=opts.get("provider"), dur_min=opts.get("dur_min"),
                                dur_max=opts.get("dur_max"),
                                subtitle_style=opts.get("style") or "bold-yellow",
-                               on_progress=progress)
+                               campaign=opts.get("campaign"), on_progress=progress)
         except Exception as e:  # pesan error ditampilkan apa adanya ke user
             log.exception("Job %s gagal", job_id)
             self._update(job_id, status="failed", error=str(e), message="Gagal")
@@ -96,8 +96,10 @@ class Worker:
                 cd = c.candidate
                 db.add(Clip(job_id=job_id, index=c.index, start_time=cd.start_time, end_time=cd.end_time,
                             title=cd.title, hook_score=cd.hook_score, reason=cd.reason,
-                            file_path=c.path, crop=c.crop))
+                            file_path=c.path, crop=c.crop,
+                            captions=c.captions.model_dump() if c.captions else None))
             job = db.get(Job, job_id)
+            job.warnings = res.warnings
             job.status, job.progress, job.message = "completed", 1.0, f"{len(res.clips)} klip selesai"
             db.commit()
 

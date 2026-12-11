@@ -63,3 +63,24 @@ cd backend && uvicorn app.main:app --reload --port 8000
 cd frontend && npm install && npm run dev
 ```
 Buka http://localhost:3000, tempel link YouTube atau upload video, lalu pantau progresnya sampai klip muncul.
+
+## Mode kampanye clipping
+Untuk kampanye bayar per views (Content Rewards, Vyro, AyoKlip, dan sejenisnya).
+
+Di dashboard, centang **Mode kampanye clipping**, lalu isi:
+- nama kampanye, brief (salin dari halaman kampanye), dan hashtag/mention wajib;
+- teks tanda iklan (default "Iklan") dan berapa detik tampil (0 = sepanjang klip);
+- jumlah klip (1–15).
+
+Hasilnya:
+- klip yang dipilih sesuai brief, dengan label tanda iklan di pojok kiri atas;
+- caption per platform (TikTok, Reels, Shorts judul + deskripsi, X) dengan tombol salin;
+- **Unduh paket ZIP**: semua MP4, file `.txt` caption per klip, `daftar_klip.csv`
+  (kolom link posting dan waktu posting untuk kamu isi), dan `brief_kampanye.txt`.
+
+Lewat CLI:
+```bash
+python cli.py materi.mp4 --campaign-brief brief.txt --campaign-name "Nama" --hashtags "#tag @brand" --count 8
+```
+Mengunggah ke platform dan mengirim link ke kampanye tetap dilakukan sendiri.
+Pakai materi resmi dari kampanye, bukan video orang lain tanpa izin.

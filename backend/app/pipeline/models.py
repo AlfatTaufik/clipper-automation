@@ -43,6 +43,30 @@ class ClipSelection(BaseModel):
     clips: list[ClipCandidate]
 
 
+class CampaignBrief(BaseModel):
+    """Brief kampanye clipping (Content Rewards, Vyro, AyoKlip, dll.), diisi user."""
+    name: str = ""
+    brief: str = ""                      # aturan, pesan utama, larangan, dari halaman kampanye
+    disclosure: str = "Iklan"            # label tanda iklan yang ditempel di awal klip
+    disclosure_seconds: float = 3.0      # 0 = tampil sepanjang klip
+    hashtags: list[str] = Field(default_factory=list)  # hashtag/mention wajib dari brief
+    clip_count: int = 5
+
+
+class ClipCaptions(BaseModel):
+    """Caption siap tempel untuk satu klip."""
+    index: int = Field(description="Nomor klip, mulai dari 1")
+    tiktok: str = Field(description="Caption TikTok, maksimal 150 karakter, termasuk hashtag")
+    reels: str = Field(description="Caption Instagram Reels, 1-3 kalimat plus hashtag")
+    shorts_title: str = Field(description="Judul YouTube Shorts, maksimal 90 karakter, akhiri dengan #shorts")
+    shorts_description: str = Field(description="Deskripsi YouTube Shorts, 1-2 kalimat plus hashtag")
+    x: str = Field(description="Teks post X (Twitter), maksimal 250 karakter termasuk hashtag")
+
+
+class CaptionSet(BaseModel):
+    items: list[ClipCaptions]
+
+
 class VideoInfo(BaseModel):
     path: str
     duration: float

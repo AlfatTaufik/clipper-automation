@@ -19,6 +19,24 @@ export interface Job {
   options: Record<string, unknown>;
   created_at: string;
   clip_count: number;
+  warnings: string[];
+}
+
+export interface Captions {
+  tiktok: string;
+  reels: string;
+  shorts_title: string;
+  shorts_description: string;
+  x: string;
+}
+
+export interface Campaign {
+  name: string;
+  brief: string;
+  disclosure: string;
+  disclosure_seconds: number;
+  hashtags: string[];
+  clip_count: number;
 }
 
 export interface Clip {
@@ -32,6 +50,7 @@ export interface Clip {
   reason: string;
   video_url: string;
   download_url: string;
+  captions: Captions | null;
 }
 
 export const STAGES: { key: JobStatus; label: string }[] = [
@@ -105,6 +124,10 @@ export function watchJob(id: string, onUpdate: (job: Job) => void, onMissing?: (
     if (!stopped) poll();
   };
   return () => { stopped = true; es.close(); clearTimeout(timer); };
+}
+
+export function packageUrl(id: string): string {
+  return `${API_URL}/api/jobs/${id}/package`;
 }
 
 export function fmtTime(s: number): string {

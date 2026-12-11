@@ -23,6 +23,13 @@ export default function Home() {
   const [durMin, setDurMin] = useState(30);
   const [durMax, setDurMax] = useState(60);
   const [style, setStyle] = useState("bold-yellow");
+  const [campaignOn, setCampaignOn] = useState(false);
+  const [campaignName, setCampaignName] = useState("");
+  const [brief, setBrief] = useState("");
+  const [hashtags, setHashtags] = useState("");
+  const [disclosure, setDisclosure] = useState("Iklan");
+  const [disclosureSec, setDisclosureSec] = useState(3);
+  const [clipCount, setClipCount] = useState(8);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -44,6 +51,16 @@ export default function Home() {
     form.append("dur_min", String(durMin));
     form.append("dur_max", String(durMax));
     form.append("style", style);
+    if (campaignOn) {
+      if (!brief.trim()) return setError("Tempel brief kampanye dulu.");
+      form.append("mode", "campaign");
+      form.append("campaign_name", campaignName);
+      form.append("campaign_brief", brief);
+      form.append("hashtags", hashtags);
+      form.append("disclosure", disclosure);
+      form.append("disclosure_seconds", String(disclosureSec));
+      form.append("clip_count", String(clipCount));
+    }
     setSubmitting(true);
     try {
       const job = await createJob(form);
@@ -125,6 +142,49 @@ export default function Home() {
               {STYLES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
             </select>
           </Field>
+        </div>
+
+        <div className="space-y-4 rounded-xl border border-border p-4">
+          <label className="flex cursor-pointer items-center gap-3">
+            <input type="checkbox" checked={campaignOn} onChange={(e) => setCampaignOn(e.target.checked)}
+              className="h-4 w-4 accent-[var(--accent)]" />
+            <span className="font-medium">Mode kampanye clipping</span>
+            <span className="text-sm text-muted">untuk Content Rewards, Vyro, AyoKlip, dan sejenisnya</span>
+          </label>
+          {campaignOn && (
+            <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Nama kampanye">
+                  <input value={campaignName} onChange={(e) => setCampaignName(e.target.value)}
+                    placeholder="mis. Samsung SEA Galaxy" className="input" />
+                </Field>
+                <Field label="Hashtag / mention wajib">
+                  <input value={hashtags} onChange={(e) => setHashtags(e.target.value)}
+                    placeholder="#GalaxyAI @samsung" className="input" />
+                </Field>
+              </div>
+              <Field label="Brief kampanye (salin dari halaman kampanye)">
+                <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={5}
+                  placeholder="Pesan utama, momen yang diminta, larangan, aturan tanda iklan…" className="input" />
+              </Field>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field label="Teks tanda iklan">
+                  <input value={disclosure} onChange={(e) => setDisclosure(e.target.value)} className="input" />
+                </Field>
+                <Field label="Tampil selama (detik, 0 = penuh)">
+                  <input type="number" min={0} max={60} value={disclosureSec}
+                    onChange={(e) => setDisclosureSec(Number(e.target.value))} className="input" />
+                </Field>
+                <Field label="Jumlah klip">
+                  <input type="number" min={1} max={15} value={clipCount}
+                    onChange={(e) => setClipCount(Number(e.target.value))} className="input" />
+                </Field>
+              </div>
+              <p className="text-xs text-muted">
+                Pakai materi resmi dari kampanye. Mengunggah dan mengirim link ke kampanye tetap kamu lakukan sendiri.
+              </p>
+            </div>
+          )}
         </div>
 
         {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500">{error}</p>}

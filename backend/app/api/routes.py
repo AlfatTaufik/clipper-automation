@@ -2,17 +2,21 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import re
 import uuid
+import zipfile
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from app.config import get_settings
 from app.db.models import Clip, Job, SessionLocal
+from app.pipeline.captions import captions_text
+from app.pipeline.models import CampaignBrief, ClipCaptions
 from app.worker import FINAL, worker
 
 router = APIRouter(prefix="/api")
@@ -31,6 +35,7 @@ class ClipOut(BaseModel):
     reason: str
     video_url: str
     download_url: str
+    captions: dict | None = None
 
 
 class JobOut(BaseModel):
@@ -43,19 +48,21 @@ class JobOut(BaseModel):
     options: dict
     created_at: str
     clip_count: int
+    warnings: list[str] = []
 
 
 def _job_out(job: Job) -> JobOut:
     return JobOut(id=job.id, source=job.source, status=job.status, progress=job.progress,
                   message=job.message, error=job.error, options=job.options or {},
-                  created_at=job.created_at.isoformat(), clip_count=len(job.clips))
+                  created_at=job.created_at.isoformat(), clip_count=len(job.clips),
+                  warnings=job.warnings or [])
 
 
 def _clip_out(c: Clip) -> ClipOut:
     return ClipOut(id=c.id, index=c.index, start_time=c.start_time, end_time=c.end_time,
                    duration=round(c.end_time - c.start_time, 2), title=c.title, hook_score=c.hook_score,
                    reason=c.reason, video_url=f"/api/clips/{c.id}/video",
-                   download_url=f"/api/clips/{c.id}/video?download=1")
+                   download_url=f"/api/clips/{c.id}/video?download=1", captions=c.captions)
 
 
 @router.post("/jobs", response_model=JobOut, status_code=201)
@@ -67,6 +74,13 @@ async def create_job(
     dur_max: int = Form(60),
     style: str = Form("bold-yellow"),
     provider: str | None = Form(None),
+    mode: str = Form("viral"),
+    campaign_name: str = Form(""),
+    campaign_brief: str = Form(""),
+    disclosure: str = Form("Iklan"),
+    disclosure_seconds: float = Form(3.0),
+    hashtags: str = Form(""),
+    clip_count: int = Form(5),
 ):
     s = get_settings()
     if bool(url) == bool(file and file.filename):
@@ -77,6 +91,19 @@ async def create_job(
         raise HTTPException(422, f"Gaya subtitle tidak dikenal. Pilihan: {', '.join(sorted(STYLES))}")
     if language not in {"auto", "id", "en"}:
         raise HTTPException(422, "Bahasa harus auto, id, atau en")
+
+    if mode not in {"viral", "campaign"}:
+        raise HTTPException(422, "mode harus viral atau campaign")
+    campaign = None
+    if mode == "campaign":
+        if not (1 <= clip_count <= 15):
+            raise HTTPException(422, "Jumlah klip kampanye harus 1-15")
+        if not (0 <= disclosure_seconds <= 60):
+            raise HTTPException(422, "Durasi label iklan harus 0-60 detik (0 = sepanjang klip)")
+        tags = [t if t.startswith(("#", "@")) else f"#{t}" for t in re.split(r"[\s,]+", hashtags) if t]
+        campaign = CampaignBrief(name=campaign_name.strip()[:120], brief=campaign_brief.strip()[:6000],
+                                 disclosure=disclosure.strip()[:40], disclosure_seconds=disclosure_seconds,
+                                 hashtags=tags[:20], clip_count=clip_count).model_dump()
 
     job_id = uuid.uuid4().hex[:10]
     source_path = None
@@ -98,7 +125,7 @@ async def create_job(
     with SessionLocal() as db:
         job = Job(id=job_id, source=source, source_path=source_path, status="queued", message="Dalam antrean",
                   options={"language": language, "dur_min": dur_min, "dur_max": dur_max,
-                           "style": style, "provider": provider})
+                           "style": style, "provider": provider, "mode": mode, "campaign": campaign})
         db.add(job)
         db.commit()
         db.refresh(job)
@@ -163,3 +190,46 @@ def clip_video(clip_id: int, download: int = 0):
         safe = re.sub(r"[^\w\- ]", "", clip.title)[:50].strip() or f"clip_{clip.index}"
         return FileResponse(clip.file_path, media_type="video/mp4",
                             filename=f"{safe}.mp4" if download else None)
+
+
+@router.get("/jobs/{job_id}/package")
+def job_package(job_id: str):
+    """ZIP siap unggah: semua klip (urut hook score) + caption per platform + ringkasan CSV."""
+    import csv
+
+    with SessionLocal() as db:
+        job = db.get(Job, job_id)
+        if job is None:
+            raise HTTPException(404, "Job tidak ditemukan")
+        if job.status != "completed":
+            raise HTTPException(409, "Job belum selesai")
+        clips = sorted(job.clips, key=lambda c: -c.hook_score)
+        campaign = (job.options or {}).get("campaign") or {}
+
+    buf = io.BytesIO()
+    rows = io.StringIO()
+    w = csv.writer(rows)
+    w.writerow(["no", "file", "hook_score", "judul", "tiktok", "reels", "shorts_title",
+                "shorts_description", "x", "link_posting", "waktu_posting"])
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:  # MP4 sudah terkompresi
+        for n, c in enumerate(clips, 1):
+            safe = re.sub(r"[^\w\- ]", "", c.title)[:40].strip() or "klip"
+            name = f"{n:02d}_{safe}"
+            if Path(c.file_path).exists():
+                z.write(c.file_path, f"{name}.mp4")
+            if c.captions:
+                cap = ClipCaptions.model_validate(c.captions)
+                z.writestr(f"{name}.txt", captions_text(c.title, cap))
+                w.writerow([n, f"{name}.mp4", c.hook_score, c.title, cap.tiktok, cap.reels, cap.shorts_title,
+                            cap.shorts_description, cap.x, "", ""])
+            else:
+                w.writerow([n, f"{name}.mp4", c.hook_score, c.title, "", "", "", "", "", "", ""])
+        z.writestr("daftar_klip.csv", "\ufeff" + rows.getvalue())
+        if campaign:
+            z.writestr("brief_kampanye.txt",
+                       f"{campaign.get('name', '')}\n\n{campaign.get('brief', '')}\n\n"
+                       f"Hashtag wajib: {' '.join(campaign.get('hashtags', []))}\n"
+                       "Ingat: kirim link ke kampanye segera setelah posting (sering maksimal 30 menit).\n")
+    slug = re.sub(r"[^\w\-]", "_", campaign.get("name") or job_id)[:40]
+    return Response(buf.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="clipper_{slug}.zip"'})

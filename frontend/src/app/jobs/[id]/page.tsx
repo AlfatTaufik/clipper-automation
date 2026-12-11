@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import { API_URL, Clip, fmtTime, getClips, Job, STAGES, watchJob } from "@/lib/api";
+import { API_URL, Campaign, Captions, Clip, fmtTime, getClips, Job, packageUrl, STAGES, watchJob } from "@/lib/api";
 import StatusBadge from "@/components/StatusBadge";
 
 export default function JobPage({ params }: { params: Promise<{ id: string }> }) {
@@ -21,6 +21,7 @@ export default function JobPage({ params }: { params: Promise<{ id: string }> })
 
   if (notFound) return <p>Job tidak ditemukan. <Link className="text-accent" href="/">Kembali</Link></p>;
   if (!job) return <p className="text-muted">Memuat…</p>;
+  const campaign = (job.options?.campaign as Campaign | null) ?? null;
 
   return (
     <div className="space-y-8">
@@ -32,11 +33,25 @@ export default function JobPage({ params }: { params: Promise<{ id: string }> })
         </div>
       </div>
 
+      {campaign && <CampaignInfo campaign={campaign} />}
+
       {job.status !== "completed" && <Progress job={job} />}
+
+      {job.warnings?.length > 0 && (
+        <div className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-600">
+          {job.warnings.map((w) => <p key={w}>{w}</p>)}
+        </div>
+      )}
 
       {job.status === "completed" && (
         <section className="space-y-4">
-          <h2 className="font-semibold">{clips.length} klip, diurutkan dari hook terkuat</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-semibold">{clips.length} klip, diurutkan dari hook terkuat</h2>
+            <a href={packageUrl(id)}
+              className="rounded-lg border border-accent px-3 py-2 text-sm font-semibold text-accent hover:bg-accent hover:text-white">
+              Unduh paket ZIP (klip + caption)
+            </a>
+          </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {clips.map((c) => <ClipCard key={c.id} clip={c} />)}
           </div>
@@ -103,6 +118,7 @@ function ClipCard({ clip }: { clip: Clip }) {
           {fmtTime(clip.start_time)}–{fmtTime(clip.end_time)} · {Math.round(clip.duration)} detik
         </p>
         <p className="text-sm text-muted">{clip.reason}</p>
+        {clip.captions && <CaptionBox captions={clip.captions} />}
         <a
           href={`${API_URL}${clip.download_url}`}
           className="block rounded-lg bg-accent px-3 py-2 text-center text-sm font-semibold text-white hover:opacity-90"
@@ -111,5 +127,58 @@ function ClipCard({ clip }: { clip: Clip }) {
         </a>
       </div>
     </article>
+  );
+}
+
+function CampaignInfo({ campaign }: { campaign: Campaign }) {
+  return (
+    <section className="space-y-1 rounded-2xl border border-border bg-surface p-4 text-sm">
+      <p className="font-semibold">Kampanye: {campaign.name || "tanpa nama"}</p>
+      <p className="text-muted">
+        Label &quot;{campaign.disclosure}&quot;{" "}
+        {campaign.disclosure_seconds > 0 ? `${campaign.disclosure_seconds} detik pertama` : "sepanjang klip"}
+        {campaign.hashtags.length > 0 && ` · wajib: ${campaign.hashtags.join(" ")}`}
+      </p>
+      <p className="text-muted">
+        Setelah posting, kirim link ke halaman kampanye secepatnya (banyak kampanye membatasi 30 menit).
+      </p>
+    </section>
+  );
+}
+
+const PLATFORMS: { key: keyof Captions; label: string }[] = [
+  { key: "tiktok", label: "TikTok" },
+  { key: "reels", label: "Reels" },
+  { key: "shorts_title", label: "Shorts judul" },
+  { key: "shorts_description", label: "Shorts deskripsi" },
+  { key: "x", label: "X" },
+];
+
+function CaptionBox({ captions }: { captions: Captions }) {
+  const [tab, setTab] = useState<keyof Captions>("tiktok");
+  const [copied, setCopied] = useState(false);
+  const text = captions[tab];
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {}
+  }
+  return (
+    <div className="space-y-2 rounded-lg border border-border p-2">
+      <div className="flex flex-wrap gap-1">
+        {PLATFORMS.map((p) => (
+          <button key={p.key} type="button" onClick={() => setTab(p.key)}
+            className={`rounded-md px-2 py-0.5 text-xs ${tab === p.key ? "bg-accent text-white" : "text-muted hover:text-foreground"}`}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <p className="whitespace-pre-wrap text-sm">{text}</p>
+      <button type="button" onClick={copy} className="text-xs font-semibold text-accent">
+        {copied ? "Tersalin" : "Salin caption"}
+      </button>
+    </div>
   );
 }

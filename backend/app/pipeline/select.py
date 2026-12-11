@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from app.config import get_settings
 from app.llm.providers import get_provider
-from app.pipeline.models import ClipCandidate, Transcript
+from app.pipeline.models import CampaignBrief, ClipCandidate, Transcript
 
 
 def _snap(t: float, bounds: list[float]) -> float:
@@ -34,8 +34,13 @@ def normalize_clips(clips: list[ClipCandidate], t: Transcript, dur_min: int, dur
 
 
 def select_clips(t: Transcript, provider: str | None = None, dur_min: int | None = None,
-                 dur_max: int | None = None) -> list[ClipCandidate]:
+                 dur_max: int | None = None, brief: CampaignBrief | None = None) -> list[ClipCandidate]:
     s = get_settings()
     dmin, dmax = dur_min or s.clip_min_seconds, dur_max or s.clip_max_seconds
-    raw = get_provider(provider).select_clips(t, s.clip_count_min, s.clip_count_max, dmin, dmax)
-    return normalize_clips(raw.clips, t, dmin, dmax, s.clip_count_max)
+    if brief:  # kampanye: jumlah klip dari brief (volume lebih penting)
+        n_max = max(1, min(brief.clip_count, 15))
+        n_min = max(1, n_max - 2)
+    else:
+        n_min, n_max = s.clip_count_min, s.clip_count_max
+    raw = get_provider(provider).select_clips(t, n_min, n_max, dmin, dmax, brief)
+    return normalize_clips(raw.clips, t, dmin, dmax, n_max)
