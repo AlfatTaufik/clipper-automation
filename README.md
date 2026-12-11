@@ -1,0 +1,32 @@
+# Clipper: platform clipping video otomatis
+
+Video panjang (MP4 / link YouTube) → 3–5 klip vertikal 9:16 dengan subtitle word-by-word.
+
+```
+backend/   FastAPI + worker + pipeline (ingest, transkripsi, LLM, reframe, render)
+frontend/  Next.js dashboard (Tahap 3)
+storage/   raw / clips / temp (lokal, nanti bisa pindah ke S3/R2)
+```
+
+## Tahap 0: setup
+```bash
+cp .env.example .env            # isi GEMINI_API_KEY atau OPENAI_API_KEY
+cd backend
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python scripts/check_env.py
+```
+
+## Tahap 1: pipeline CLI
+```bash
+cd backend
+python cli.py video.mp4                         # pakai LLM_PROVIDER dari .env
+python cli.py "https://youtu.be/xxxx" --lang id --provider gemini
+python cli.py video.mp4 --provider mock         # tanpa API key (tes pipeline)
+python cli.py video.mp4 --transcript t.json     # lewati Whisper, pakai transkrip yang ada
+```
+Hasil: `storage/clips/<job_id>/clip_XX.mp4` (1080x1920, H.264 High + AAC), `clips.json`, `transcript.json`.
+
+Model Whisper bisa diisi nama (`small`) atau path folder model lokal di `WHISPER_MODEL`.
+Deteksi wajah memakai OpenCV Haar (bawaan). Untuk MediaPipe, unduh `blaze_face_short_range.tflite`
+dan isi path-nya di `MEDIAPIPE_FACE_MODEL`.
