@@ -10,12 +10,21 @@ storage/   raw / clips / temp (lokal, nanti bisa pindah ke S3/R2)
 
 ## Tahap 0: setup
 ```bash
-cp .env.example .env            # isi GEMINI_API_KEY atau OPENAI_API_KEY
+cp .env.example .env            # default LLM_PROVIDER=claude_code (tanpa API key)
 cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python scripts/check_env.py
 ```
+
+### Pilihan LLM
+| `LLM_PROVIDER` | Butuh | Catatan |
+|---|---|---|
+| `claude_code` | Claude Code terpasang dan sudah login (`claude` sekali) | Tanpa API key, memakai batas langganan Claude. Untuk pemakaian pribadi. |
+| `claude` | `ANTHROPIC_API_KEY` | Bayar per token |
+| `gemini` | `GEMINI_API_KEY` dari Google AI Studio | Ada paket gratis |
+| `openai` | `OPENAI_API_KEY` | |
+| `mock` | - | Hanya untuk tes pipeline |
 
 ## Tahap 1: pipeline CLI
 ```bash

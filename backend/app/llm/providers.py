@@ -41,6 +41,66 @@ class ClaudeProvider(LLMProvider):
         return resp.parsed_output
 
 
+class ClaudeCodeProvider(LLMProvider):
+    """Pakai CLI Claude Code (`claude -p`) yang sudah login dengan langganan Claude.
+
+    Tidak butuh API key; pemakaian dihitung ke batas langganan Claude Code.
+    """
+    name = "claude_code"
+
+    def select_clips(self, transcript, n_min, n_max, dur_min, dur_max):
+        import json
+        import os
+        import re
+        import shutil
+        import subprocess
+
+        s = get_settings()
+        binary = shutil.which(s.claude_code_bin) or s.claude_code_bin
+        cmd = [binary, "-p", "--output-format", "json",
+               "--json-schema", json.dumps(ClipSelection.model_json_schema()),
+               "--system-prompt", SYSTEM_PROMPT,
+               "--tools", "", "--no-session-persistence"]
+        if s.claude_code_model:
+            cmd += ["--model", s.claude_code_model]
+        env = dict(os.environ)
+        env.pop("ANTHROPIC_API_KEY", None)  # paksa pakai login langganan, bukan API
+        try:
+            proc = subprocess.run(
+                cmd, input=build_user_prompt(transcript, n_min, n_max, dur_min, dur_max),
+                capture_output=True, text=True, encoding="utf-8",
+                timeout=s.claude_code_timeout, env=env)
+        except FileNotFoundError as e:
+            raise LLMError("CLI 'claude' tidak ditemukan. Pasang Claude Code lalu login "
+                           "(jalankan `claude` sekali), atau isi CLAUDE_CODE_BIN di .env") from e
+        except subprocess.TimeoutExpired as e:
+            raise LLMError(f"Claude Code tidak menjawab dalam {s.claude_code_timeout} detik") from e
+
+        out = (proc.stdout or "").strip()
+        try:
+            data = json.loads(out)
+        except json.JSONDecodeError:
+            tail = (proc.stderr or out)[-500:]
+            raise LLMError(f"Claude Code gagal (exit {proc.returncode}): {tail}")
+        if data.get("is_error") or proc.returncode != 0:
+            msg = data.get("result") or data.get("subtype") or proc.stderr[-300:]
+            raise LLMError(f"Claude Code error: {msg}. Cek login (`claude`) atau batas pemakaian langganan")
+
+        payload = data.get("structured_output")
+        if payload is None:
+            text = data.get("result") or ""
+            m = re.search(r"\{.*\}", text, re.S)
+            if not m:
+                raise LLMError("Claude Code tidak mengembalikan JSON klip")
+            payload = m.group(0)
+        try:
+            if isinstance(payload, str):
+                return ClipSelection.model_validate_json(payload)
+            return ClipSelection.model_validate(payload)
+        except Exception as e:
+            raise LLMError(f"JSON dari Claude Code tidak sesuai skema: {e}") from e
+
+
 class GeminiProvider(LLMProvider):
     name = "gemini"
 
@@ -120,7 +180,7 @@ class MockProvider(LLMProvider):
         return ClipSelection(clips=clips)
 
 
-PROVIDERS = {p.name: p for p in (ClaudeProvider, GeminiProvider, OpenAIProvider, MockProvider)}
+PROVIDERS = {p.name: p for p in (ClaudeProvider, ClaudeCodeProvider, GeminiProvider, OpenAIProvider, MockProvider)}
 
 
 def get_provider(name: str | None = None) -> LLMProvider:

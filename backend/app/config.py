@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     claude_model: str = "claude-opus-5-5"
     claude_effort: str = "medium"
+    claude_code_bin: str = "claude"
+    claude_code_model: str = ""
+    claude_code_timeout: int = 600
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-pro"
     openai_api_key: str = ""
