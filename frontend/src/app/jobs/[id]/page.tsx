@@ -139,6 +139,11 @@ function CampaignInfo({ campaign }: { campaign: Campaign }) {
         {campaign.disclosure_seconds > 0 ? `${campaign.disclosure_seconds} detik pertama` : "sepanjang klip"}
         {campaign.hashtags.length > 0 && ` · wajib: ${campaign.hashtags.join(" ")}`}
       </p>
+      {campaign.min_views ? (
+        <p className="font-medium">
+          Target: minimal {campaign.min_views.toLocaleString("id-ID")} views per klip supaya dibayar.
+        </p>
+      ) : null}
       <p className="text-muted">
         Setelah posting, kirim link ke halaman kampanye secepatnya (banyak kampanye membatasi 30 menit).
       </p>

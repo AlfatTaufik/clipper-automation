@@ -96,10 +96,12 @@ def test_campaign_job_package(client, video):
         r = client.post("/api/jobs", files={"file": ("materi.mp4", f, "video/mp4")},
                         data={"dur_min": "8", "dur_max": "15", "mode": "campaign",
                               "campaign_name": "Tes Kampanye", "campaign_brief": "Tonjolkan cara belajar coding",
-                              "hashtags": "GalaxyAI, @brandku", "disclosure": "Iklan", "clip_count": "3"})
+                              "hashtags": "GalaxyAI, @brandku", "disclosure": "Iklan", "clip_count": "3",
+                              "rate_per_1k": "1", "min_payout": "2"})
     assert r.status_code == 201, r.text
     job_id = r.json()["id"]
     assert r.json()["options"]["campaign"]["hashtags"] == ["#GalaxyAI", "@brandku"]
+    assert r.json()["options"]["campaign"]["min_views"] == 2000
     deadline = time.time() + 240
     while time.time() < deadline:
         job = client.get(f"/api/jobs/{job_id}").json()

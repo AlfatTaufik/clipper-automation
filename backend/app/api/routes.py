@@ -81,6 +81,8 @@ async def create_job(
     disclosure_seconds: float = Form(3.0),
     hashtags: str = Form(""),
     clip_count: int = Form(5),
+    rate_per_1k: float = Form(0.0),
+    min_payout: float = Form(0.0),
 ):
     s = get_settings()
     if bool(url) == bool(file and file.filename):
@@ -103,7 +105,9 @@ async def create_job(
         tags = [t if t.startswith(("#", "@")) else f"#{t}" for t in re.split(r"[\s,]+", hashtags) if t]
         campaign = CampaignBrief(name=campaign_name.strip()[:120], brief=campaign_brief.strip()[:6000],
                                  disclosure=disclosure.strip()[:40], disclosure_seconds=disclosure_seconds,
-                                 hashtags=tags[:20], clip_count=clip_count).model_dump()
+                                 hashtags=tags[:20], clip_count=clip_count,
+                                 rate_per_1k=max(0.0, rate_per_1k), min_payout=max(0.0, min_payout))
+        campaign = {**campaign.model_dump(), "min_views": campaign.min_views}
 
     job_id = uuid.uuid4().hex[:10]
     source_path = None
@@ -229,6 +233,10 @@ def job_package(job_id: str):
             z.writestr("brief_kampanye.txt",
                        f"{campaign.get('name', '')}\n\n{campaign.get('brief', '')}\n\n"
                        f"Hashtag wajib: {' '.join(campaign.get('hashtags', []))}\n"
+                       + (f"Target: minimal {campaign['min_views']:,} views per klip supaya dibayar "
+                          f"(min payout ${campaign.get('min_payout', 0):g} / ${campaign.get('rate_per_1k', 0):g} "
+                          "per 1.000 views).\n" if campaign.get("min_views") else "")
+                       +
                        "Ingat: kirim link ke kampanye segera setelah posting (sering maksimal 30 menit).\n")
     slug = re.sub(r"[^\w\-]", "_", campaign.get("name") or job_id)[:40]
     return Response(buf.getvalue(), media_type="application/zip",

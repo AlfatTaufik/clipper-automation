@@ -51,6 +51,13 @@ class CampaignBrief(BaseModel):
     disclosure_seconds: float = 3.0      # 0 = tampil sepanjang klip
     hashtags: list[str] = Field(default_factory=list)  # hashtag/mention wajib dari brief
     clip_count: int = 5
+    rate_per_1k: float = 0.0             # bayaran per 1.000 views (USD), dari halaman kampanye
+    min_payout: float = 0.0              # minimal bayar per klip (USD); di bawah ini klip tidak dibayar
+
+    @property
+    def min_views(self) -> int:
+        """Views minimal supaya klip dibayar: min_payout / rate x 1000."""
+        return round(self.min_payout / self.rate_per_1k * 1000) if self.rate_per_1k > 0 else 0
 
 
 class ClipCaptions(BaseModel):

@@ -30,6 +30,9 @@ export default function Home() {
   const [disclosure, setDisclosure] = useState("Iklan");
   const [disclosureSec, setDisclosureSec] = useState(3);
   const [clipCount, setClipCount] = useState(8);
+  const [rate, setRate] = useState(1);
+  const [minPayout, setMinPayout] = useState(2);
+  const minViews = rate > 0 ? Math.round((minPayout / rate) * 1000) : 0;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -60,6 +63,8 @@ export default function Home() {
       form.append("disclosure", disclosure);
       form.append("disclosure_seconds", String(disclosureSec));
       form.append("clip_count", String(clipCount));
+      form.append("rate_per_1k", String(rate));
+      form.append("min_payout", String(minPayout));
     }
     setSubmitting(true);
     try {
@@ -180,6 +185,23 @@ export default function Home() {
                     onChange={(e) => setClipCount(Number(e.target.value))} className="input" />
                 </Field>
               </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field label="Bayaran per 1.000 views ($)">
+                  <input type="number" min={0} step={0.05} value={rate}
+                    onChange={(e) => setRate(Number(e.target.value))} className="input" />
+                </Field>
+                <Field label="Minimum payout per klip ($)">
+                  <input type="number" min={0} step={0.5} value={minPayout}
+                    onChange={(e) => setMinPayout(Number(e.target.value))} className="input" />
+                </Field>
+                <div className="flex flex-col justify-end text-sm">
+                  <span className="text-muted">Target views per klip</span>
+                  <span className="text-lg font-semibold">{minViews.toLocaleString("id-ID")}</span>
+                </div>
+              </div>
+              <p className="text-xs text-muted">
+                Klip di bawah target views tidak dibayar. Lihat angka bayaran dan minimum payout di halaman kampanye.
+              </p>
               <p className="text-xs text-muted">
                 Pakai materi resmi dari kampanye. Mengunggah dan mengirim link ke kampanye tetap kamu lakukan sendiri.
               </p>

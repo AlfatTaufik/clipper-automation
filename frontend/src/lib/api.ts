@@ -37,6 +37,9 @@ export interface Campaign {
   disclosure_seconds: number;
   hashtags: string[];
   clip_count: number;
+  rate_per_1k?: number;
+  min_payout?: number;
+  min_views?: number;
 }
 
 export interface Clip {
